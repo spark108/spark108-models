@@ -13,6 +13,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.config.Configuration;
 
 @Mod(modid = SparkModels.ID, name = "Spark108 Models", version = "@VERSION@", acceptedMinecraftVersions = "[1.7.10]")
 public final class SparkModels {
@@ -26,6 +27,7 @@ public final class SparkModels {
         public void registerRenderer() {}
     }
 
+    private boolean disableCrafting;
     private Block dragon;
     private Block blossom;
     private final CreativeTabs modelsTab = new CreativeTabs(ID) {
@@ -38,6 +40,11 @@ public final class SparkModels {
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        Configuration config = new Configuration(event.getSuggestedConfigurationFile());
+        disableCrafting = config.getBoolean("disableCrafting", Configuration.CATEGORY_GENERAL, false,
+                "Отключить крафт всех моделей Spark108 Models. Требуется перезапуск.");
+        if (config.hasChanged()) config.save();
+
         dragon = registerStatue(StatueType.FROST_DRAGON);
         blossom = registerStatue(StatueType.VIOLET_BLOSSOM);
         // Keep the original tile ID so existing statues survive upgrades.
@@ -52,12 +59,16 @@ public final class SparkModels {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        if (!disableCrafting) registerRecipes();
+        proxy.registerRenderer();
+    }
+
+    private void registerRecipes() {
         GameRegistry.addRecipe(new ItemStack(dragon), "LQL", "SDS", "QSQ",
                 'L', new ItemStack(Items.dye, 1, 4), 'Q', Items.quartz,
                 'S', Blocks.snow, 'D', Items.diamond);
         GameRegistry.addRecipe(new ItemStack(blossom), "PGP", "ODO", "GOG",
                 'P', new ItemStack(Items.dye, 1, 5), 'G', Items.gold_ingot,
                 'O', Blocks.obsidian, 'D', Items.diamond);
-        proxy.registerRenderer();
     }
 }
