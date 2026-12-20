@@ -7,35 +7,49 @@ buildscript {
 		}
 	}
 	dependencies {
-		classpath('com.anatawa12.forge:ForgeGradle:1.2-1.1.+') {
-			changing = true
-		}
+		classpath 'com.anatawa12.forge:ForgeGradle:1.2-1.1.1'
 	}
 }
 
 apply plugin: 'forge'
-
-dependencies {
-	implementation fileTree(include: ['*.jar'], dir: 'lib')
-}
 
 [compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
 
 sourceCompatibility = '1.8'
 targetCompatibility = '1.8'
 
-version = "1.0"
-archivesBaseName = "ExampleMod"
+version = "1.0.1"
+archivesBaseName = "Spark108-Models-1.7.10"
 
 minecraft {
 	version = "1.7.10-10.13.4.1614-1.7.10"
 	runDir = "run"
-	replace '@VERSION@', version
+	replace '@VERSION@', project.version
 }
 
+// ForgeGradle 1.2 remaps the jar in place. runClient and runServer recreate
+// the development jar without running reobf, so keep it out of build/libs.
 jar {
-	manifest {
-		// Имя файла должно быть в формате "modid_at.cfg"
-		attributes 'FMLAT': 'example_mod_at.cfg'
-	}
+    destinationDirectory.set(layout.buildDirectory.dir('intermediates/forge'))
 }
+
+def universalJar = tasks.register('universalJar', Copy) {
+    group = 'build'
+    description = 'Package the remapped Forge mod for both client and dedicated server.'
+    dependsOn 'reobf'
+    from tasks.jar.archiveFile
+    into layout.buildDirectory.dir('libs')
+    rename { name -> name.replaceFirst(/\.jar$/, '-universal.jar') }
+
+    doFirst {
+        new java.util.zip.ZipFile(tasks.jar.archiveFile.get().asFile).withCloseable { zip ->
+            def block = zip.getEntry('team/spark108/models/StatueBlock.class')
+            // Material.wood must use its runtime SRG name on Forge 1.7.10.
+            if (!block || !zip.getInputStream(block).getText('ISO-8859-1').contains('field_151575_d')) {
+                throw new GradleException('The mod still uses development mappings. Check the reobf task.')
+            }
+        }
+    }
+}
+
+assemble.dependsOn universalJar

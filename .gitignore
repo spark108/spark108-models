@@ -9,3 +9,4 @@
 /run/
 /build/
 /eclipse/
+__pycache__/
