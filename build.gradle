@@ -13,6 +13,14 @@ buildscript {
 
 apply plugin: 'forge'
 
+dependencies {
+    // Use the libraries bundled with the Gradle wrapper for offline builds.
+    testImplementation files("${gradle.gradleHomeDir}/lib/junit-4.13.2.jar",
+                             "${gradle.gradleHomeDir}/lib/hamcrest-core-1.3.jar")
+}
+
+configurations.testRuntimeClasspath.exclude group: 'net.java.jinput', module: 'jinput-platform'
+
 [compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
 
 sourceCompatibility = '1.8'
