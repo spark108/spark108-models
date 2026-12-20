@@ -39,7 +39,6 @@ def universalJar = tasks.register('universalJar', Copy) {
     dependsOn 'reobf'
     from tasks.jar.archiveFile
     into layout.buildDirectory.dir('libs')
-    rename { name -> name.replaceFirst(/\.jar$/, '-universal.jar') }
 
     doFirst {
         new java.util.zip.ZipFile(tasks.jar.archiveFile.get().asFile).withCloseable { zip ->
