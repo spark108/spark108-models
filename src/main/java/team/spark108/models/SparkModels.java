@@ -1,0 +1,63 @@
+package team.spark108.models;
+
+import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.SidedProxy;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.registry.GameRegistry;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import net.minecraft.block.Block;
+import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+
+@Mod(modid = SparkModels.ID, name = "Spark108 Models", version = "@VERSION@", acceptedMinecraftVersions = "[1.7.10]")
+public final class SparkModels {
+    public static final String ID = "spark108models";
+
+    @SidedProxy(clientSide = "team.spark108.models.client.ClientProxy",
+                serverSide = "team.spark108.models.SparkModels$CommonProxy")
+    public static CommonProxy proxy;
+
+    public static class CommonProxy {
+        public void registerRenderer() {}
+    }
+
+    private Block dragon;
+    private Block blossom;
+    private final CreativeTabs modelsTab = new CreativeTabs(ID) {
+        @Override
+        @SideOnly(Side.CLIENT)
+        public Item getTabIconItem() {
+            return Item.getItemFromBlock(dragon);
+        }
+    };
+
+    @Mod.EventHandler
+    public void preInit(FMLPreInitializationEvent event) {
+        dragon = registerStatue(StatueType.FROST_DRAGON);
+        blossom = registerStatue(StatueType.VIOLET_BLOSSOM);
+        // Keep the original tile ID so existing statues survive upgrades.
+        GameRegistry.registerTileEntity(StatueTile.class, ID + ":" + StatueType.FROST_DRAGON.id);
+    }
+
+    private Block registerStatue(StatueType type) {
+        Block block = new StatueBlock(type).setCreativeTab(modelsTab);
+        GameRegistry.registerBlock(block, StatueItem.class, type.id);
+        return block;
+    }
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        GameRegistry.addRecipe(new ItemStack(dragon), "LQL", "SDS", "QSQ",
+                'L', new ItemStack(Items.dye, 1, 4), 'Q', Items.quartz,
+                'S', Blocks.snow, 'D', Items.diamond);
+        GameRegistry.addRecipe(new ItemStack(blossom), "PGP", "ODO", "GOG",
+                'P', new ItemStack(Items.dye, 1, 5), 'G', Items.gold_ingot,
+                'O', Blocks.obsidian, 'D', Items.diamond);
+        proxy.registerRenderer();
+    }
+}
