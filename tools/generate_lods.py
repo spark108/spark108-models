@@ -1,11 +1,16 @@
-"""Generate the two smaller OBJ files per statue using Blender's collapse decimator."""
+"""Generate two reduced OBJ files per statue, retaining the original palette."""
+import sys
 from pathlib import Path
 
 import bpy
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kanna_lods
+
 
 MODELS = Path(__file__).resolve().parents[1] / 'src/main/resources/assets/spark108models/models'
+STATUES = ('frost_dragon', 'violet_blossom', 'kanna')
 TARGETS = (10000, 4000)
 FIXED = {'eyes', 'ice_eyes', 'ice_horns', 'ice_brooch', 'ice_frost_petals'}
 DELICATE = {'frost_ribbons', 'blossoms', 'tabard', 'arms'}
@@ -107,7 +112,12 @@ def simplify(name, vertices, faces, paint, target):
 def generate(name):
     original = read_model(MODELS / (name + '.obj'))
     for level, target in enumerate(TARGETS, 1):
-        points, groups = simplify(name, *original, target)
+        if name == 'kanna':
+            points, groups = kanna_lods.build(*original, far=level == 2)
+        else:
+            points, groups = simplify(name, *original, target)
+        if sum(map(len, groups.values())) > target:
+            raise ValueError(f'{name} LOD {level} exceeds the budget of {target} triangles')
         palette = dict.fromkeys(shade for triangles in groups.values() for _, shade in triangles)
         uv = {shade: i for i, shade in enumerate(palette, 1)}
         path = MODELS / f'{name}_lod{level}.obj'
@@ -126,5 +136,8 @@ def generate(name):
 
 
 if __name__ == '__main__':
-    for statue in ('frost_dragon', 'violet_blossom'):
+    selected = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    for statue in selected or STATUES:
+        if statue not in STATUES:
+            raise ValueError(f'Unknown statue: {statue}')
         generate(statue)

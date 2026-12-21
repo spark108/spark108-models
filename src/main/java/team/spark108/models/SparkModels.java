@@ -30,6 +30,7 @@ public final class SparkModels {
     private boolean disableCrafting;
     private Block dragon;
     private Block blossom;
+    private Block kanna;
     private final CreativeTabs modelsTab = new CreativeTabs(ID) {
         @Override
         @SideOnly(Side.CLIENT)
@@ -47,6 +48,7 @@ public final class SparkModels {
 
         dragon = registerStatue(StatueType.FROST_DRAGON);
         blossom = registerStatue(StatueType.VIOLET_BLOSSOM);
+        kanna = registerStatue(StatueType.KANNA);
         // Keep the original tile ID so existing statues survive upgrades.
         GameRegistry.registerTileEntity(StatueTile.class, ID + ":" + StatueType.FROST_DRAGON.id);
     }
@@ -70,5 +72,8 @@ public final class SparkModels {
         GameRegistry.addRecipe(new ItemStack(blossom), "PGP", "ODO", "GOG",
                 'P', new ItemStack(Items.dye, 1, 5), 'G', Items.gold_ingot,
                 'O', Blocks.obsidian, 'D', Items.diamond);
+        GameRegistry.addRecipe(new ItemStack(kanna), "PQP", "SDS", "QSQ",
+                'P', new ItemStack(Items.dye, 1, 9), 'Q', Items.quartz,
+                'S', Blocks.snow, 'D', Items.diamond);
     }
 }
