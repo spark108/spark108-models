@@ -65,14 +65,16 @@ public class StatueLodTest {
     }
 
     @Test
-    public void kannaHasAnInventorySpriteAndPalette() throws IOException {
+    public void statuesHaveInventorySpritesAndPalettes() throws IOException {
         String root = "/assets/spark108models/";
-        assertNotNull(getClass().getResource(root + "models/kanna.png"));
-        BufferedImage icon = ImageIO.read(getClass().getResource(root + "textures/blocks/kanna.png"));
-        assertEquals(64, icon.getWidth());
-        assertEquals(64, icon.getHeight());
-        assertEquals(0, icon.getRGB(0, 0) >>> 24);
-        assertEquals(255, icon.getRGB(32, 32) >>> 24);
+        for (StatueType type : StatueType.values()) {
+            assertNotNull(getClass().getResource(root + "models/" + type.id + ".png"));
+            BufferedImage icon = ImageIO.read(getClass().getResource(root + "textures/blocks/" + type.id + ".png"));
+            assertEquals(64, icon.getWidth());
+            assertEquals(64, icon.getHeight());
+            assertEquals(0, icon.getRGB(0, 0) >>> 24);
+            assertEquals(255, icon.getRGB(32, 32) >>> 24);
+        }
     }
 
     @Test

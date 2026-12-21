@@ -7,10 +7,11 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kanna_lods
+import tohru_lods
 
 
 MODELS = Path(__file__).resolve().parents[1] / 'src/main/resources/assets/spark108models/models'
-STATUES = ('frost_dragon', 'violet_blossom', 'kanna')
+STATUES = ('frost_dragon', 'violet_blossom', 'kanna', 'tohru', 'tohru_smile')
 TARGETS = (10000, 4000)
 FIXED = {'eyes', 'ice_eyes', 'ice_horns', 'ice_brooch', 'ice_frost_petals'}
 DELICATE = {'frost_ribbons', 'blossoms', 'tabard', 'arms'}
@@ -114,6 +115,8 @@ def generate(name):
     for level, target in enumerate(TARGETS, 1):
         if name == 'kanna':
             points, groups = kanna_lods.build(*original, far=level == 2)
+        elif name in ('tohru', 'tohru_smile'):
+            points, groups = tohru_lods.build(*original, far=level == 2)
         else:
             points, groups = simplify(name, *original, target)
         if sum(map(len, groups.values())) > target:

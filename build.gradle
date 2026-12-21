@@ -26,7 +26,7 @@ configurations.testRuntimeClasspath.exclude group: 'net.java.jinput', module: 'j
 sourceCompatibility = '1.8'
 targetCompatibility = '1.8'
 
-version = "1.0.2"
+version = "1.0.3"
 archivesBaseName = "Spark108-Models-1.7.10"
 
 minecraft {
