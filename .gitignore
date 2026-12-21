@@ -10,3 +10,4 @@
 /build/
 /eclipse/
 __pycache__/
+*.blend[0-9]*
