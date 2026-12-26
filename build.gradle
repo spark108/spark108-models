@@ -14,10 +14,14 @@ buildscript {
 apply plugin: 'forge'
 
 dependencies {
+    implementation files(providers.gradleProperty('spark108CoreJar')
+            .orElse('../Spark108-Core/build/libs/Spark108-Core-1.3-dev.jar').get())
     // Use the libraries bundled with the Gradle wrapper for offline builds.
     testImplementation files("${gradle.gradleHomeDir}/lib/junit-4.13.2.jar",
                              "${gradle.gradleHomeDir}/lib/hamcrest-core-1.3.jar")
 }
+
+test { workingDir temporaryDir }
 
 configurations.testRuntimeClasspath.exclude group: 'net.java.jinput', module: 'jinput-platform'
 

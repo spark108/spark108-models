@@ -13,9 +13,9 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraftforge.common.config.Configuration;
 
-@Mod(modid = SparkModels.ID, name = "Spark108 Models", version = "@VERSION@", acceptedMinecraftVersions = "[1.7.10]")
+@Mod(modid = SparkModels.ID, name = "Spark108 Models", version = "@VERSION@", acceptedMinecraftVersions = "[1.7.10]",
+        dependencies = "required-after:spark108core@[1.3,)")
 public final class SparkModels {
     public static final String ID = "spark108models";
 
@@ -27,7 +27,6 @@ public final class SparkModels {
         public void registerRenderer() {}
     }
 
-    private boolean disableCrafting;
     private Block dragon;
     private Block blossom;
     private Block kanna;
@@ -43,10 +42,7 @@ public final class SparkModels {
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
-        Configuration config = new Configuration(event.getSuggestedConfigurationFile());
-        disableCrafting = config.getBoolean("disableCrafting", Configuration.CATEGORY_GENERAL, false,
-                "Отключить крафт всех моделей Spark108 Models. Требуется перезапуск.");
-        if (config.hasChanged()) config.save();
+        ModelsConfig.register(event.getSuggestedConfigurationFile());
 
         dragon = registerStatue(StatueType.FROST_DRAGON);
         blossom = registerStatue(StatueType.VIOLET_BLOSSOM);
@@ -65,7 +61,7 @@ public final class SparkModels {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
-        if (!disableCrafting) registerRecipes();
+        if (ModelsConfig.craftingEnabled()) registerRecipes();
         proxy.registerRenderer();
     }
 
