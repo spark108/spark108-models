@@ -1,0 +1,31 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "spark108models:crafting_enabled"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PGP",
+    "ODO",
+    "GOG"
+  ],
+  "key": {
+    "P": {
+      "item": "minecraft:purple_dye"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    }
+  },
+  "result": {
+    "id": "spark108models:violet_blossom"
+  }
+}

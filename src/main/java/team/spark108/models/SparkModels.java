@@ -1,88 +1,81 @@
 package team.spark108.models;
 
-import cpw.mods.fml.common.Mod;
-import cpw.mods.fml.common.SidedProxy;
-import cpw.mods.fml.common.event.FMLInitializationEvent;
-import cpw.mods.fml.common.event.FMLPreInitializationEvent;
-import cpw.mods.fml.common.registry.GameRegistry;
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
-import net.minecraft.block.Block;
-import net.minecraft.creativetab.CreativeTabs;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraftforge.common.config.Configuration;
+import com.mojang.serialization.MapCodec;
+import java.util.EnumMap;
+import java.util.Map;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.conditions.ICondition;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
-@Mod(modid = SparkModels.ID, name = "Spark108 Models", version = "@VERSION@", acceptedMinecraftVersions = "[1.7.10]")
+@Mod(SparkModels.ID)
 public final class SparkModels {
     public static final String ID = "spark108models";
 
-    @SidedProxy(clientSide = "team.spark108.models.client.ClientProxy",
-                serverSide = "team.spark108.models.SparkModels$CommonProxy")
-    public static CommonProxy proxy;
+    private static final DeferredRegister.Blocks BLOCK_REGISTRY = DeferredRegister.createBlocks(ID);
+    private static final DeferredRegister.Items ITEM_REGISTRY = DeferredRegister.createItems(ID);
+    private static final DeferredRegister<BlockEntityType<?>> TILES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
+    private static final DeferredRegister<CreativeModeTab> TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
+    private static final DeferredRegister<MapCodec<? extends ICondition>> CONDITIONS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.CONDITION_CODECS, ID);
 
-    public static class CommonProxy {
-        public void registerRenderer() {}
-    }
+    public static final Map<StatueType, DeferredBlock<StatueBlock>> BLOCKS = new EnumMap<>(StatueType.class);
+    public static final Map<StatueType, DeferredItem<StatueItem>> ITEMS = new EnumMap<>(StatueType.class);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StatueTile>> STATUE_TILE =
+            TILES.register("frost_dragon", () -> BlockEntityType.Builder.of(StatueTile::new,
+                    BLOCKS.values().stream().map(DeferredBlock::get).toArray(Block[]::new)).build(null));
 
-    private boolean disableCrafting;
-    private Block dragon;
-    private Block blossom;
-    private Block kanna;
-    private Block tohru;
-    private Block tohruSmile;
-    private final CreativeTabs modelsTab = new CreativeTabs(ID) {
-        @Override
-        @SideOnly(Side.CLIENT)
-        public Item getTabIconItem() {
-            return Item.getItemFromBlock(dragon);
+    private static final ModConfigSpec.Builder CONFIG = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.BooleanValue DISABLE_CRAFTING = CONFIG
+            .comment("Отключить крафт всех статуй, включая обмен поз. Требуется перезапуск.")
+            .define("disableCrafting", false);
+
+    public SparkModels(IEventBus modBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.STARTUP, CONFIG.build());
+        for (StatueType type : StatueType.values()) {
+            DeferredBlock<StatueBlock> block = BLOCK_REGISTRY.register(type.id, () -> new StatueBlock(type));
+            BLOCKS.put(type, block);
+            ITEMS.put(type, ITEM_REGISTRY.register(type.id, () -> new StatueItem(block.get())));
         }
-    };
-
-    @Mod.EventHandler
-    public void preInit(FMLPreInitializationEvent event) {
-        Configuration config = new Configuration(event.getSuggestedConfigurationFile());
-        disableCrafting = config.getBoolean("disableCrafting", Configuration.CATEGORY_GENERAL, false,
-                "Отключить крафт всех моделей Spark108 Models. Требуется перезапуск.");
-        if (config.hasChanged()) config.save();
-
-        dragon = registerStatue(StatueType.FROST_DRAGON);
-        blossom = registerStatue(StatueType.VIOLET_BLOSSOM);
-        kanna = registerStatue(StatueType.KANNA);
-        tohru = registerStatue(StatueType.TOHRU);
-        tohruSmile = registerStatue(StatueType.TOHRU_SMILE);
-        // Keep the original tile ID so existing statues survive upgrades.
-        GameRegistry.registerTileEntity(StatueTile.class, ID + ":" + StatueType.FROST_DRAGON.id);
+        CONDITIONS.register("crafting_enabled", () -> CraftingEnabled.CODEC);
+        TABS.register("statues", () -> CreativeModeTab.builder()
+                .title(Component.translatable("itemGroup.spark108models"))
+                .icon(() -> new ItemStack(ITEMS.get(StatueType.FROST_DRAGON).get()))
+                .displayItems((params, output) -> ITEMS.values().forEach(item -> output.accept(item.get())))
+                .build());
+        BLOCK_REGISTRY.register(modBus);
+        ITEM_REGISTRY.register(modBus);
+        TILES.register(modBus);
+        CONDITIONS.register(modBus);
+        TABS.register(modBus);
     }
 
-    private Block registerStatue(StatueType type) {
-        Block block = new StatueBlock(type).setCreativeTab(modelsTab);
-        GameRegistry.registerBlock(block, StatueItem.class, type.id);
-        return block;
-    }
+    private record CraftingEnabled() implements ICondition {
+        static final MapCodec<CraftingEnabled> CODEC = MapCodec.unit(new CraftingEnabled());
 
-    @Mod.EventHandler
-    public void init(FMLInitializationEvent event) {
-        if (!disableCrafting) registerRecipes();
-        proxy.registerRenderer();
-    }
+        @Override
+        public boolean test(IContext context) {
+            return !DISABLE_CRAFTING.get();
+        }
 
-    private void registerRecipes() {
-        GameRegistry.addRecipe(new ItemStack(dragon), "LQL", "SDS", "QSQ",
-                'L', new ItemStack(Items.dye, 1, 4), 'Q', Items.quartz,
-                'S', Blocks.snow, 'D', Items.diamond);
-        GameRegistry.addRecipe(new ItemStack(blossom), "PGP", "ODO", "GOG",
-                'P', new ItemStack(Items.dye, 1, 5), 'G', Items.gold_ingot,
-                'O', Blocks.obsidian, 'D', Items.diamond);
-        GameRegistry.addRecipe(new ItemStack(kanna), "PQP", "SDS", "QSQ",
-                'P', new ItemStack(Items.dye, 1, 9), 'Q', Items.quartz,
-                'S', Blocks.snow, 'D', Items.diamond);
-        GameRegistry.addRecipe(new ItemStack(tohru), "OGO", "QDQ", "QEQ",
-                'O', new ItemStack(Items.dye, 1, 14), 'G', Items.gold_ingot,
-                'Q', Items.quartz, 'D', Items.diamond, 'E', Items.emerald);
-        GameRegistry.addShapelessRecipe(new ItemStack(tohruSmile), new ItemStack(tohru));
-        GameRegistry.addShapelessRecipe(new ItemStack(tohru), new ItemStack(tohruSmile));
+        @Override
+        public MapCodec<CraftingEnabled> codec() {
+            return CODEC;
+        }
     }
 }

@@ -1,148 +1,111 @@
 package team.spark108.models;
 
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
-import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.world.IBlockAccess;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
-import java.util.Random;
-
-public final class StatueBlock extends Block {
-    private static final int UPPER = 8;
-    private static final float INSET = 0.18F;
+public final class StatueBlock extends Block implements EntityBlock {
+    static final IntegerProperty PART = IntegerProperty.create("part", 0, 2);
+    static final IntegerProperty ROTATION = IntegerProperty.create("rotation", 0, 7);
+    private static final double INSET = 0.18;
     public final StatueType type;
+    private final VoxelShape[] outlines = new VoxelShape[3];
+    private final VoxelShape[] collisions = new VoxelShape[3];
 
     StatueBlock(StatueType type) {
-        super(Material.wood);
+        super(Properties.of().mapColor(MapColor.WOOD).strength(1.0F, 5.0F).sound(SoundType.GLASS)
+                .pushReaction(PushReaction.BLOCK).noOcclusion().dynamicShape());
         this.type = type;
-        setBlockName(SparkModels.ID + "." + type.id);
-        setBlockTextureName(SparkModels.ID + ":" + type.id);
-        setStepSound(soundTypeGlass);
-        setHardness(1.0F);
-        setResistance(5.0F);
-        setBlockBounds(INSET, 0, INSET, 1 - INSET, 1, 1 - INSET);
-    }
-
-    // Only the base needs the facing. Preserve the old two-block metadata for existing dragons.
-    int metadata(int level, int facing) {
-        if (level == 0) return facing;
-        return type.levels == 2 ? UPPER | facing : UPPER + level - 1;
-    }
-
-    private int level(int meta) {
-        if ((meta & UPPER) == 0) return 0;
-        return type.levels == 2 ? 1 : meta - UPPER + 1;
-    }
-
-    @Override
-    public boolean isOpaqueCube() {
-        return false;
-    }
-
-    @Override
-    public boolean renderAsNormalBlock() {
-        return false;
-    }
-
-    @Override
-    public int getRenderType() {
-        return -1;
-    }
-
-    @Override
-    public int getMobilityFlag() {
-        return 2;
-    }
-
-    @Override
-    public boolean hasTileEntity(int meta) {
-        return level(meta) == 0;
-    }
-
-    @Override
-    public TileEntity createTileEntity(World world, int meta) {
-        return hasTileEntity(meta) ? new StatueTile() : null;
-    }
-
-    private double sectionHeight(IBlockAccess world, int x, int y, int z) {
-        return Math.min(1, type.height - level(world.getBlockMetadata(x, y, z)));
-    }
-
-    @Override
-    public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
-        setBlockBounds(INSET, 0, INSET, 1 - INSET, (float) sectionHeight(world, x, y, z), 1 - INSET);
-    }
-
-    private AxisAlignedBB bounds(int x, int y, int z, double height) {
-        return AxisAlignedBB.getBoundingBox(x + INSET, y, z + INSET, x + 1 - INSET, y + height, z + 1 - INSET);
-    }
-
-    @Override
-    public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
-        return bounds(x, y, z, sectionHeight(world, x, y, z));
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
-    public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
-        return bounds(x, y - level(world.getBlockMetadata(x, y, z)), z, type.height);
-    }
-
-    @Override
-    public boolean canPlaceBlockAt(World world, int x, int y, int z) {
-        if (y < 1 || y + type.levels > world.getHeight()
-                || !World.doesBlockHaveSolidTopSurface(world, x, y - 1, z)
-                || !super.canPlaceBlockAt(world, x, y, z)) return false;
-        for (int i = 1; i < type.levels; i++) {
-            if (!world.isAirBlock(x, y + i, z)) return false;
+        registerDefaultState(stateDefinition.any().setValue(PART, 0).setValue(ROTATION, 0));
+        for (int i = 0; i < outlines.length; i++) {
+            outlines[i] = Shapes.box(INSET, -i, INSET, 1 - INSET, type.height - i, 1 - INSET);
+            collisions[i] = i >= type.levels ? Shapes.empty() : Shapes.box(
+                    INSET, 0, INSET, 1 - INSET, Math.min(1, type.height - i), 1 - INSET);
         }
-        return world.checkNoEntityCollision(bounds(x, y, z, type.height));
     }
 
     @Override
-    public int quantityDropped(int meta, int fortune, Random random) {
-        return level(meta) == 0 ? 1 : 0;
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(PART, ROTATION);
     }
 
-    private boolean hasBase(World world, int x, int y, int z) {
-        return world.getBlock(x, y, z) == this && level(world.getBlockMetadata(x, y, z)) == 0;
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        int rotation = Mth.floor(context.getRotation() / 45.0F + 0.5F) & 7;
+        return defaultBlockState().setValue(ROTATION, rotation);
     }
 
-    private boolean isComplete(World world, int x, int y, int z) {
-        if (!hasBase(world, x, y, z) || !World.doesBlockHaveSolidTopSurface(world, x, y - 1, z)) {
+    @Override
+    public StatueTile newBlockEntity(BlockPos pos, BlockState state) {
+        return state.getValue(PART) == 0 ? new StatueTile(pos, state) : null;
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.INVISIBLE;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return outlines[state.getValue(PART)];
+    }
+
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return collisions[state.getValue(PART)];
+    }
+
+    static boolean hasSupport(Level level, BlockPos base) {
+        BlockPos floor = base.below();
+        return level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP);
+    }
+
+    private boolean complete(Level level, BlockPos base, BlockState state) {
+        if (state.getValue(PART) >= type.levels || !hasSupport(level, base)) {
             return false;
         }
-        int facing = world.getBlockMetadata(x, y, z);
-        for (int i = 1; i < type.levels; i++) {
-            if (world.getBlock(x, y + i, z) != this
-                    || world.getBlockMetadata(x, y + i, z) != metadata(i, facing)) return false;
+        for (int i = 0; i < type.levels; i++) {
+            if (level.getBlockState(base.above(i)) != state.setValue(PART, i)) {
+                return false;
+            }
         }
         return true;
     }
 
     @Override
-    public void onBlockHarvested(World world, int x, int y, int z, int meta, EntityPlayer player) {
-        int base = y - level(meta);
-        if (base != y && player.capabilities.isCreativeMode && hasBase(world, x, base, z)) {
-            world.setBlockToAir(x, base, z);
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        int part = state.getValue(PART);
+        if (!level.isClientSide && part > 0 && player.isCreative()) {
+            BlockPos base = pos.below(part);
+            if (level.getBlockState(base) == state.setValue(PART, 0)) {
+                level.destroyBlock(base, false);
+            }
         }
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override
-    public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbor) {
-        if (world.isRemote) return;
-        int meta = world.getBlockMetadata(x, y, z);
-        int base = y - level(meta);
-        if (!isComplete(world, x, base, z)) {
-            // Removing one section notifies its neighbors. Only the base supplies a drop.
-            if (world.setBlockToAir(x, y, z) && base == y) {
-                dropBlockAsItem(world, x, y, z, meta, 0);
-            }
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos,
+                                   Block neighbor, BlockPos neighborPos, boolean movedByPiston) {
+        if (!level.isClientSide && level.getBlockState(pos) == state
+                && !complete(level, pos.below(state.getValue(PART)), state)) {
+            level.destroyBlock(pos, state.getValue(PART) == 0);
         }
     }
 }

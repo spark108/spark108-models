@@ -1,0 +1,24 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "spark108models:blocks/frost_dragon"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "spark108models:blocks/tohru"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "spark108models:blocks/tohru_smile"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "spark108models:blocks/violet_blossom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "spark108models:blocks/kanna"
+    }
+  ]
+}

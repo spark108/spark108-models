@@ -1,73 +1,59 @@
 package team.spark108.models.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.entity.RenderItem;
-import net.minecraft.client.renderer.entity.RenderManager;
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.item.ItemStack;
-import net.minecraftforge.client.IItemRenderer;
-import org.lwjgl.opengl.GL11;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import team.spark108.models.StatueItem;
 import team.spark108.models.StatueType;
 
-final class StatueItemRenderer implements IItemRenderer {
-    private final StatueType statue;
-    private final StatueRenderer renderer;
+final class StatueItemRenderer extends BlockEntityWithoutLevelRenderer {
+    private final StatueModels models;
 
-    StatueItemRenderer(StatueType statue, StatueRenderer renderer) {
-        this.statue = statue;
-        this.renderer = renderer;
+    StatueItemRenderer(Minecraft game, StatueModels models) {
+        super(game.getBlockEntityRenderDispatcher(), game.getEntityModels());
+        this.models = models;
     }
 
     @Override
-    public boolean handleRenderType(ItemStack stack, ItemRenderType type) {
-        // Item frames also use ENTITY, but should keep the inventory sprite.
-        if (type == ItemRenderType.ENTITY) return !RenderItem.renderInFrame;
-        return type == ItemRenderType.EQUIPPED_FIRST_PERSON || type == ItemRenderType.EQUIPPED;
-    }
+    public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poses, MultiBufferSource buffers,
+                             int packedLight, int packedOverlay) {
+        if (!(stack.getItem() instanceof StatueItem item) || !StatueLod.usesMesh(context)) return;
 
-    @Override
-    public boolean shouldUseRenderHelper(ItemRenderType type, ItemStack stack, ItemRendererHelper helper) {
-        if (!handleRenderType(stack, type)) return false;
-        if (type == ItemRenderType.ENTITY) {
-            // BLOCK_3D would repeat the full mesh up to five times per stack.
-            return helper == ItemRendererHelper.ENTITY_ROTATION || helper == ItemRendererHelper.ENTITY_BOBBING;
+        double distanceSq = Double.POSITIVE_INFINITY;
+        if (context == ItemDisplayContext.GROUND && stack.getEntityRepresentation() instanceof ItemEntity entity) {
+            distanceSq = entity.distanceToSqr(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
         }
-        return helper == ItemRendererHelper.EQUIPPED_BLOCK || helper == ItemRendererHelper.BLOCK_3D;
-    }
-
-    @Override
-    public void renderItem(ItemRenderType type, ItemStack stack, Object... data) {
-        if (!handleRenderType(stack, type)) return;
-        boolean fancy = Minecraft.isFancyGraphicsEnabled();
-        GL11.glPushMatrix();
+        StatueLod lod = StatueLod.forItem(context, Minecraft.useFancyGraphics(), distanceSq);
+        StatueType type = item.type();
+        poses.pushPose();
         try {
-            StatueLod lod;
-            if (type == ItemRenderType.ENTITY) {
-                // Forge applies a 0.5 scale and bobbing around the entity center.
-                // The OBJ origin is at the feet, just above the ground at the lowest point.
-                GL11.glTranslated(0, -0.15, 0);
-                lod = droppedLod(fancy, data);
-            } else if (type == ItemRenderType.EQUIPPED_FIRST_PERSON) {
-                GL11.glTranslated(0.6, 0.75, 0.33);
-                GL11.glRotatef(-66, 0, 1, 0);
-                lod = StatueLod.select(fancy, 0);
-            } else {
-                GL11.glTranslated(0.75, 0.55, 0.65);
-                GL11.glRotatef(-135, 0, 1, 0);
-                lod = fancy ? StatueLod.LOD1 : StatueLod.LOD2;
-            }
-            double scale = (type == ItemRenderType.EQUIPPED ? 1.3 : 1.0) / statue.height;
-            GL11.glScaled(scale, scale, scale);
-            renderer.draw(statue, lod);
+            transform(poses, context, type.height);
+            models.draw(type, lod, poses, packedLight);
         } finally {
-            GL11.glPopMatrix();
+            poses.popPose();
         }
     }
 
-    private static StatueLod droppedLod(boolean fancy, Object[] data) {
-        if (!fancy || data.length < 2 || !(data[1] instanceof EntityItem)) return StatueLod.LOD2;
-        EntityItem item = (EntityItem) data[1];
-        double distanceSq = RenderManager.instance.getDistanceToCamera(item.posX, item.posY, item.posZ);
-        return distanceSq < 8 * 8 ? StatueLod.LOD1 : StatueLod.LOD2;
+    static void transform(PoseStack poses, ItemDisplayContext context, double height) {
+        boolean left = context == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
+                || context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+        double scale = 1.0 / height;
+        if (context == ItemDisplayContext.GROUND) {
+            // The ground transform halves the size, vanilla supplies spin and bobbing.
+            poses.translate(0.5, 0.35, 0.5);
+        } else if (context.firstPerson()) {
+            poses.translate(left ? 0.4 : 0.6, 0.75, 0.33);
+            poses.mulPose(Axis.YP.rotationDegrees(left ? 66 : -66));
+        } else {
+            poses.translate(left ? 0.25 : 0.75, 0.55, 0.65);
+            poses.mulPose(Axis.YP.rotationDegrees(left ? 135 : -135));
+            scale *= 1.3;
+        }
+        poses.scale((float) scale, (float) scale, (float) scale);
     }
 }

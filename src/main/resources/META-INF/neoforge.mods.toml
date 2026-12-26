@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="LuxinfineTeam License Version 2.2"
+
+[[mods]]
+modId="spark108models"
+version="${version}"
+displayName="Spark108 Models"
+authors="Spark108"
+description="Пять декоративных статуй с разными уровнями детализации и подсветкой."
+
+[[dependencies.spark108models]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.248,21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.spark108models]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"

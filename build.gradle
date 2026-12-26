@@ -1,62 +1,59 @@
-buildscript {
-	repositories {
-		mavenCentral()
-		maven {
-			name 'forge'
-			url 'https://maven.minecraftforge.net'
-		}
-	}
-	dependencies {
-		classpath 'com.anatawa12.forge:ForgeGradle:1.2-1.1.1'
-	}
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.141'
 }
 
-apply plugin: 'forge'
+group = 'ru.spark108'
+version = '1.0.3'
+base.archivesName = "Spark108-Models-neoforge-1.21.1"
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-dependencies {
-    // Use the libraries bundled with the Gradle wrapper for offline builds.
-    testImplementation files("${gradle.gradleHomeDir}/lib/junit-4.13.2.jar",
-                             "${gradle.gradleHomeDir}/lib/hamcrest-core-1.3.jar")
-}
+repositories { mavenCentral() }
 
-configurations.testRuntimeClasspath.exclude group: 'net.java.jinput', module: 'jinput-platform'
+neoForge {
+    version = '21.1.248'
 
-[compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
+    parchment {
+        minecraftVersion = '1.21.1'
+        mappingsVersion = '2024.11.17'
+    }
 
-sourceCompatibility = '1.8'
-targetCompatibility = '1.8'
+    mods {
+        spark108models {
+            sourceSet sourceSets.main
+        }
+    }
 
-version = "1.0.3"
-archivesBaseName = "Spark108-Models-1.7.10"
-
-minecraft {
-	version = "1.7.10-10.13.4.1614-1.7.10"
-	runDir = "run"
-	replace '@VERSION@', project.version
-}
-
-// ForgeGradle 1.2 remaps the jar in place. runClient and runServer recreate
-// the development jar without running reobf, so keep it out of build/libs.
-jar {
-    destinationDirectory.set(layout.buildDirectory.dir('intermediates/forge'))
-}
-
-def universalJar = tasks.register('universalJar', Copy) {
-    group = 'build'
-    description = 'Package the remapped Forge mod for both client and dedicated server.'
-    dependsOn 'reobf'
-    from tasks.jar.archiveFile
-    into layout.buildDirectory.dir('libs')
-
-    doFirst {
-        new java.util.zip.ZipFile(tasks.jar.archiveFile.get().asFile).withCloseable { zip ->
-            def block = zip.getEntry('team/spark108/models/StatueBlock.class')
-            // Material.wood must use its runtime SRG name on Forge 1.7.10.
-            if (!block || !zip.getInputStream(block).getText('ISO-8859-1').contains('field_151575_d')) {
-                throw new GradleException('The mod still uses development mappings. Check the reobf task.')
-            }
+    runs {
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
         }
     }
 }
 
-assemble.dependsOn universalJar
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    def modVersion = project.version
+    inputs.property 'version', modVersion
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand version: modVersion
+    }
+}
+
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.runtimeClasspath
+
+test {
+    useJUnitPlatform()
+    workingDir = temporaryDir
+}

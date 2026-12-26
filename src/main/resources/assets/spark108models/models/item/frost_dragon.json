@@ -1,0 +1,6 @@
+{
+  "parent": "spark108models:item/statue",
+  "textures": {
+    "layer0": "spark108models:blocks/frost_dragon"
+  }
+}

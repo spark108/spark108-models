@@ -1,7 +1,6 @@
 package team.spark108.models.client;
 
-import net.minecraftforge.client.model.obj.WavefrontObject;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import team.spark108.models.StatueType;
 
 import javax.imageio.ImageIO;
@@ -14,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static team.spark108.models.client.StatueLod.*;
 
 public class StatueLodTest {
@@ -39,26 +38,36 @@ public class StatueLodTest {
     }
 
     @Test
-    public void forgeLoadsAllLevelsAtTheSameScale() throws IOException {
+    public void allLevelsPreserveScalePaletteAndLighting() throws IOException {
         for (StatueType type : StatueType.values()) {
             double[] original = null;
             for (StatueLod level : values()) {
                 String path = "/assets/spark108models/models/" + type.id + level.suffix + ".obj";
                 try (InputStream stream = getClass().getResourceAsStream(path)) {
-                    assertNotNull(path, stream);
-                    WavefrontObject model = new WavefrontObject(path, stream);
-                    double[] bounds = {
-                            model.vertices.stream().mapToDouble(v -> v.x).min().getAsDouble(),
-                            model.vertices.stream().mapToDouble(v -> v.x).max().getAsDouble(),
-                            model.vertices.stream().mapToDouble(v -> v.y).min().getAsDouble(),
-                            model.vertices.stream().mapToDouble(v -> v.y).max().getAsDouble(),
-                            model.vertices.stream().mapToDouble(v -> v.z).min().getAsDouble(),
-                            model.vertices.stream().mapToDouble(v -> v.z).max().getAsDouble()
-                    };
-                    assertEquals(path, 0, bounds[2], 1e-6);
-                    assertEquals(path, type.height, bounds[3], 1e-6);
+                    assertNotNull(stream, path);
+                    StatueMesh mesh = StatueMesh.read(new BufferedReader(new InputStreamReader(stream, StandardCharsets.US_ASCII)));
+                    double[] bounds = {Double.MAX_VALUE, -Double.MAX_VALUE, Double.MAX_VALUE,
+                            -Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE};
+                    Set<Integer> light = new HashSet<>();
+                    float[] data = mesh.vertices;
+                    assertEquals(0, data.length % (StatueMesh.STRIDE * 3), path);
+                    for (int i = 0; i < data.length; i += StatueMesh.STRIDE) {
+                        for (int axis = 0; axis < 3; axis++) {
+                            int min = 2 * axis;
+                            bounds[min] = Math.min(bounds[min], data[i + axis]);
+                            bounds[min + 1] = Math.max(bounds[min + 1], data[i + axis]);
+                        }
+                        assertTrue(data[i + 3] >= 0 && data[i + 3] <= 1, path);
+                        assertTrue(data[i + 4] >= 0 && data[i + 4] <= 1, path);
+                        light.add((int) data[i + 5]);
+                    }
+                    // The smiling pose has closed eyes, so none of its meshes have an ice_ group.
+                    Set<Integer> expectedLight = type == StatueType.TOHRU_SMILE ? Set.of(0, 8) : Set.of(0, 8, 15);
+                    assertEquals(expectedLight, light, path);
+                    assertEquals(0, bounds[2], 1e-6, path);
+                    assertEquals(type.height, bounds[3], 1e-6, path);
                     if (level == ORIGINAL) original = bounds;
-                    else assertArrayEquals(path, original, bounds, 1e-6);
+                    else assertArrayEquals(original, bounds, 1e-6, path);
                 }
             }
         }
@@ -86,7 +95,7 @@ public class StatueLodTest {
             for (StatueLod level : values()) {
                 String path = "/assets/spark108models/models/" + type.id + level.suffix + ".obj";
                 InputStream stream = getClass().getResourceAsStream(path);
-                assertNotNull(path, stream);
+                assertNotNull(stream, path);
                 Set<String> current = new HashSet<>();
                 int faces = 0;
                 try (BufferedReader in = new BufferedReader(new InputStreamReader(stream, StandardCharsets.US_ASCII))) {
@@ -95,15 +104,15 @@ public class StatueLodTest {
                         if (line.startsWith("g ")) current.add(line);
                         if (line.startsWith("vt ")) {
                             if (level == ORIGINAL) palette.add(line);
-                            else assertTrue(path, palette.contains(line));
+                            else assertTrue(palette.contains(line), path);
                         }
                     }
                 }
                 if (level == ORIGINAL) groups.addAll(current);
-                assertEquals(path, groups, current);
-                assertTrue(path, faces > 0 && faces < previous);
-                if (level == LOD1) assertTrue(path, faces <= 10000);
-                if (level == LOD2) assertTrue(path, faces <= 4000);
+                assertEquals(groups, current, path);
+                assertTrue(faces > 0 && faces < previous, path);
+                if (level == LOD1) assertTrue(faces <= 10000, path);
+                if (level == LOD2) assertTrue(faces <= 4000, path);
                 previous = faces;
             }
         }

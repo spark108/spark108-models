@@ -1,22 +1,19 @@
 package team.spark108.models;
 
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
-public final class StatueTile extends TileEntity {
-    @Override
-    public boolean canUpdate() {
-        return false;
+public final class StatueTile extends BlockEntity {
+    public StatueTile(BlockPos pos, BlockState state) {
+        super(SparkModels.STATUE_TILE.get(), pos, state);
     }
 
-    @Override
-    @SideOnly(Side.CLIENT)
-    public AxisAlignedBB getRenderBoundingBox() {
-        // Include wings, hair and ornaments at diagonal rotations.
-        StatueType type = ((StatueBlock) getBlockType()).type;
-        return AxisAlignedBB.getBoundingBox(xCoord - 0.25, yCoord, zCoord - 0.25,
-                xCoord + 1.25, yCoord + type.height, zCoord + 1.25);
+    public StatueType type() {
+        return ((StatueBlock) getBlockState().getBlock()).type;
+    }
+
+    public int rotation() {
+        return getBlockState().getValue(StatueBlock.ROTATION);
     }
 }

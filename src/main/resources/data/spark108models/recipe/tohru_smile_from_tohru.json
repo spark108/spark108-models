@@ -1,0 +1,17 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "spark108models:crafting_enabled"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "spark108models:tohru"
+    }
+  ],
+  "result": {
+    "id": "spark108models:tohru_smile"
+  }
+}
