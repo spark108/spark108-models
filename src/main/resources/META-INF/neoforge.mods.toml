@@ -22,3 +22,10 @@ type="required"
 versionRange="[1.21.1]"
 ordering="NONE"
 side="BOTH"
+
+[[dependencies.spark108models]]
+modId="spark108core"
+type="required"
+versionRange="[1.3.0,)"
+ordering="AFTER"
+side="BOTH"

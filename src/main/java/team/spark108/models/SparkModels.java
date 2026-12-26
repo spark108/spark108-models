@@ -10,10 +10,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.conditions.ICondition;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -40,13 +38,8 @@ public final class SparkModels {
             TILES.register("frost_dragon", () -> BlockEntityType.Builder.of(StatueTile::new,
                     BLOCKS.values().stream().map(DeferredBlock::get).toArray(Block[]::new)).build(null));
 
-    private static final ModConfigSpec.Builder CONFIG = new ModConfigSpec.Builder();
-    private static final ModConfigSpec.BooleanValue DISABLE_CRAFTING = CONFIG
-            .comment("Отключить крафт всех статуй, включая обмен поз. Требуется перезапуск.")
-            .define("disableCrafting", false);
-
-    public SparkModels(IEventBus modBus, ModContainer container) {
-        container.registerConfig(ModConfig.Type.STARTUP, CONFIG.build());
+    public SparkModels(IEventBus modBus) {
+        ModelsConfig.register(FMLPaths.CONFIGDIR.get());
         for (StatueType type : StatueType.values()) {
             DeferredBlock<StatueBlock> block = BLOCK_REGISTRY.register(type.id, () -> new StatueBlock(type));
             BLOCKS.put(type, block);
@@ -70,7 +63,7 @@ public final class SparkModels {
 
         @Override
         public boolean test(IContext context) {
-            return !DISABLE_CRAFTING.get();
+            return ModelsConfig.craftingEnabled();
         }
 
         @Override
