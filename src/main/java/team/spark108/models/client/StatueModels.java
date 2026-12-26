@@ -14,7 +14,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.neoforged.neoforge.client.GlStateBackup;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
 import team.spark108.models.SparkModels;
 import team.spark108.models.StatueType;
 
@@ -104,7 +106,14 @@ final class StatueModels extends SimplePreparableReloadListener<Map<StatueModels
 
         int previousTexture = RenderSystem.getShaderTexture(0);
         int previousLightmap = RenderSystem.getShaderTexture(2);
+        GlStateBackup previousState = new GlStateBackup();
+        RenderSystem.backupGlState(previousState);
         try {
+            // Direct VBO draws bypass RenderType, which may have just disabled depth testing.
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            RenderSystem.depthMask(true);
+            RenderSystem.disableBlend();
             RenderSystem.setShaderTexture(0, model.palette);
             Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
             shader.safeGetUniform("WorldLight").set(LightTexture.block(packedLight), LightTexture.sky(packedLight));
@@ -115,6 +124,7 @@ final class StatueModels extends SimplePreparableReloadListener<Map<StatueModels
             VertexBuffer.unbind();
             RenderSystem.setShaderTexture(0, previousTexture);
             RenderSystem.setShaderTexture(2, previousLightmap);
+            RenderSystem.restoreGlState(previousState);
         }
     }
 
